@@ -16,7 +16,7 @@ This repository is a small production stack built around that question:
 
 - **Backups that are tested, not assumed.** Every night the database is dumped, checked and kept with a checksum. On every
   push, CI backs it up, deletes the database, restores it from the dump and compares the row count of every table. That
-  CI job is what « proven by a real restore » means here.
+  CI job is what "proven by a real restore" means here.
 - **Locked down by default.** Each service runs as an unprivileged user on a read-only file system, with no Linux
   capabilities and no way to gain any. The database is not reachable from outside. The web server sends the browser
   security headers on every response.
@@ -28,7 +28,8 @@ This repository is a small production stack built around that question:
 
 ## Quick start
 
-Node.js 20 or later runs the checks and the tests, with nothing to install. Docker with the Compose plugin runs the stack.
+Node.js 20 or later runs the checks and the tests, with nothing to install. Docker with the Compose plugin runs the stack,
+and `./bin/up` uses `openssl` to write the development certificate.
 
 ```sh
 git clone https://github.com/ligatrix-com/ligatrix-infra.git && cd ligatrix-infra
@@ -58,7 +59,7 @@ builds the images, starts the four services and returns when all of them report 
 | `backup` | built from `backup/`, on the same `postgres` image, as uid 70 | The nightly backup into the `backups` volume, and the restore. |
 
 Every service sets `read_only: true` with tmpfs for what it writes, `cap_drop: [ALL]`, `no-new-privileges:true` and a
-healthcheck. The service has no dependencies at all; its readiness check opens a TCP connection to the database and
+healthcheck. The app has no npm dependencies at all; its readiness check opens a TCP connection to the database and
 closes it.
 
 ## Usage
@@ -68,7 +69,12 @@ closes it.
 Reads `compose.yaml`, the nginx configuration it mounts, the Dockerfiles it builds and every file a commit would carry,
 and exits 1 with each problem at its file and line:
 
+This is `npm run example` checking a copy of the stack with two mistakes added on purpose: a header added to `/api/` and
+the app running as root. The stack as it ships passes every check.
+
 ```text
+# Now add one header to /api/ and run the app as root.
+
 $ infra check corvane
 FAIL  Services          4 services: non-root, read-only, no capabilities
       compose.yaml:64  app runs as root (user: 0:0)
@@ -227,6 +233,16 @@ database that stops. The CLI is tested in-process and as a real process.
 
 CI runs the tests, the lint and `npm run example` on Node.js 20 and 22; a second job runs shellcheck, `docker compose
 config`, `nginx -t` in the official nginx image and the image builds; a third runs the restore drill.
+
+## Part of six
+
+One example company, Corvane Supply Co., runs through six systems that work together:
+[handover](https://github.com/ligatrix-com/ligatrix-handover) ·
+[ledger](https://github.com/ligatrix-com/ligatrix-ledger) ·
+[invoicing](https://github.com/ligatrix-com/ligatrix-invoicing) ·
+[portal](https://github.com/ligatrix-com/ligatrix-portal) ·
+[integrations](https://github.com/ligatrix-com/ligatrix-integrations) ·
+[infra](https://github.com/ligatrix-com/ligatrix-infra).
 
 ## Versioning and support
 

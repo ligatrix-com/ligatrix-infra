@@ -25,7 +25,7 @@ Shell scripts are POSIX `sh`. They must pass `sh -n` and `shellcheck --shell=sh`
 
 ## Commit style
 
-- Write the subject in the imperative, under 72 characters: « Add an off-host copy to the backup service ».
+- Write the subject in the imperative, under 72 characters: "Add an off-host copy to the backup service".
 - Use the body to say why the change is needed and what it replaces.
 - Keep commits logical: a refactor and a behaviour change go in separate commits.
 
