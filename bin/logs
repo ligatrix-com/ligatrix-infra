@@ -4,5 +4,5 @@
 #   ./bin/logs nginx db  only these
 
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 exec docker compose logs --follow --tail=200 "$@"

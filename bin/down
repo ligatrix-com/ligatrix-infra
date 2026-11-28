@@ -4,7 +4,7 @@
 # the same data.
 
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 [ $# -eq 0 ] || {
   echo "usage: bin/down" >&2
   exit 2

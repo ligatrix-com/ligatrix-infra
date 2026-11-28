@@ -11,7 +11,7 @@
 #   ./bin/up --prepare   write .env and the certificate only
 
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 say() { echo "up: $*"; }
 fail() {

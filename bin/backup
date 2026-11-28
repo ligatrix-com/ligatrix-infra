@@ -5,5 +5,5 @@
 #   ./bin/backup --dry-run   print what it would do
 
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 exec docker compose exec -T backup sh /opt/backup/backup.sh "$@"

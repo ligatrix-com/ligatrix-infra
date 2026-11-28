@@ -5,7 +5,7 @@
 #   ./bin/restore --replace /backups/corvane-20261125T023000Z.dump
 
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 [ $# -gt 0 ] || {
   echo "usage: bin/restore [--replace] [--allow-empty] [--no-checksum] <file.dump | latest>" >&2
   exit 2
