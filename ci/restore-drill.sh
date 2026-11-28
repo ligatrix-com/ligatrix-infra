@@ -23,8 +23,8 @@ cd "$(dirname "$0")/.." || exit 1
 work=$(mktemp -d)
 
 EXPECTED=examples/corvane/expected-counts.txt
-export HTTP_PORT=${HTTP_PORT:-8080}
-export HTTPS_PORT=${HTTPS_PORT:-8443}
+export HTTP_PORT="${HTTP_PORT:-8080}"
+export HTTPS_PORT="${HTTPS_PORT:-8443}"
 
 step() { printf '\n== %s\n' "$*"; }
 fail() {
