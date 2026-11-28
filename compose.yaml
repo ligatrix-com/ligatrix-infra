@@ -1,0 +1,197 @@
+# The stack: nginx (TLS, security headers, rate limits) -> the Node service ->
+# PostgreSQL, with a backup service that dumps the database every night.
+#
+#   ./bin/up      writes .env and a dev certificate if missing, then starts
+#                 every service and waits until all of them are healthy
+#   ./bin/logs    follows the logs
+#   ./bin/down    stops the stack; the database and backup volumes are kept
+#
+# Every service runs as a non-root user with a read-only root file system, no
+# Linux capabilities and no-new-privileges, and has a healthcheck. `npm test`
+# checks each of those properties in this file.
+#
+# The database password lives only in .env, which is never committed;
+# .env.example lists every setting with the password left empty.
+
+name: corvane
+
+services:
+  db:
+    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    user: "70:70"
+    env_file:
+      - .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # PostgreSQL writes only to its data volume, its socket folder and /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    shm_size: 256mb
+    networks:
+      - backend
+    # No published port: only services on the internal backend network reach it.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Over TCP, not the socket: during first start the database runs a
+      # temporary socket-only server, which must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  app:
+    build:
+      context: app
+    image: "corvane-order-desk:${APP_TAG:-0.1.0}"
+    restart: unless-stopped
+    user: "1000:1000"
+    init: true
+    environment:
+      PORT: "3000"
+      APP_VERSION: "${APP_TAG:-0.1.0}"
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - frontend
+      - backend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "src/healthcheck.mjs"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  nginx:
+    # The unprivileged nginx image listens on 8080 and 8443; Docker publishes
+    # them on the host's 80 and 443 (HTTP_PORT and HTTPS_PORT in .env).
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    restart: unless-stopped
+    user: "101:101"
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - frontend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  backup:
+    build:
+      context: backup
+    image: corvane-backup:0.1.0
+    restart: unless-stopped
+    user: "70:70"
+    init: true
+    env_file:
+      - .env
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      BACKUP_AT: "${BACKUP_AT:-02:30}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+      BACKUP_DIR: /backups
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - backend
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "sh", "/opt/backup/schedule.sh", "--health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+networks:
+  frontend: {}
+  backend:
+    # No route to the outside world: only the app and the backup service reach
+    # the database.
+    internal: true
+
+volumes:
+  pgdata: {}
+  backups: {}

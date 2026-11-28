@@ -1,0 +1,62 @@
+#!/bin/sh
+# Brings the whole stack up with one command and waits until every service
+# reports healthy.
+#
+# On first run it writes .env from .env.example with a random database
+# password, and a self-signed certificate for localhost into nginx/certs/.
+# Neither is ever committed. Replace the certificate with a real one before
+# the stack faces the internet: docs/upgrade-and-rollback.md says how.
+#
+#   ./bin/up             prepare if needed, build, start and wait
+#   ./bin/up --prepare   write .env and the certificate only
+
+set -eu
+cd "$(dirname "$0")/.."
+
+say() { echo "up: $*"; }
+fail() {
+  echo "up: $*" >&2
+  exit 1
+}
+
+prepare_env() {
+  if [ ! -f .env ]; then
+    password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+    (
+      umask 077
+      sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$password/" .env.example >.env
+    )
+    say "wrote .env with a random database password (kept out of git by .gitignore)"
+  fi
+  if ! grep -q '^POSTGRES_PASSWORD=..*' .env; then
+    fail ".env has no POSTGRES_PASSWORD; set one and run again"
+  fi
+}
+
+prepare_certs() {
+  if [ -f nginx/certs/fullchain.pem ] && [ -f nginx/certs/privkey.pem ]; then
+    return
+  fi
+  command -v openssl >/dev/null 2>&1 || fail "openssl is needed to write a development certificate"
+  mkdir -p nginx/certs
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+    -keyout nginx/certs/privkey.pem -out nginx/certs/fullchain.pem 2>/dev/null
+  # nginx runs as uid 101 and must read this throwaway key. A real key is
+  # installed readable by that user only: see docs/upgrade-and-rollback.md.
+  chmod 0644 nginx/certs/privkey.pem nginx/certs/fullchain.pem
+  say "wrote a self-signed certificate for localhost, valid for 30 days"
+}
+
+prepare_env
+prepare_certs
+if [ "${1:-}" = --prepare ]; then
+  exit 0
+fi
+[ $# -eq 0 ] || fail "usage: bin/up [--prepare]"
+
+command -v docker >/dev/null 2>&1 || fail "Docker is needed: https://docs.docker.com/engine/install/"
+docker compose up --detach --build --wait --wait-timeout 300
+docker compose ps
+port=${HTTPS_PORT:-$(sed -n 's/^HTTPS_PORT=//p' .env)}
+say "every service is healthy; the site is at https://localhost:${port:-443}/"

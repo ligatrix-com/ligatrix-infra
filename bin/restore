@@ -1,0 +1,13 @@
+#!/bin/sh
+# Restores a dump from the backup volume into the database. See
+# docs/backup-and-restore.md before running it against data you care about.
+#   ./bin/restore latest
+#   ./bin/restore --replace /backups/corvane-20261125T023000Z.dump
+
+set -eu
+cd "$(dirname "$0")/.."
+[ $# -gt 0 ] || {
+  echo "usage: bin/restore [--replace] [--allow-empty] [--no-checksum] <file.dump | latest>" >&2
+  exit 2
+}
+exec docker compose exec -T backup sh /opt/backup/restore.sh "$@"

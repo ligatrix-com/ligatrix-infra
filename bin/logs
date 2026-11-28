@@ -1,0 +1,8 @@
+#!/bin/sh
+# Follows the logs of every service, or of the services named.
+#   ./bin/logs           all services
+#   ./bin/logs nginx db  only these
+
+set -eu
+cd "$(dirname "$0")/.."
+exec docker compose logs --follow --tail=200 "$@"

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops the stack and removes its containers and networks. The database volume
+# (pgdata) and the backup volume (backups) are kept, so ./bin/up brings back
+# the same data.
+
+set -eu
+cd "$(dirname "$0")/.."
+[ $# -eq 0 ] || {
+  echo "usage: bin/down" >&2
+  exit 2
+}
+docker compose down
+echo "down: stopped; the database and backup volumes are kept"
