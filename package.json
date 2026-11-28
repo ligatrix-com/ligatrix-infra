@@ -1,6 +1,6 @@
 {
   "name": "@ligatrix/infra",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Hardened container, PostgreSQL and nginx, with nightly backups proven by a real restore.",
   "keywords": ["docker-compose", "postgresql", "nginx", "backup", "restore", "security-headers", "hardening"],
   "type": "module",

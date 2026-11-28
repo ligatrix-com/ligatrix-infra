@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-28
+
+### Fixed
+
+- `docs/upgrade-and-rollback.md` said `--replace` drops the database and creates it again. It restores into a new database
+  beside the live one and swaps the names, as `docs/backup-and-restore.md` says.
+
+### Added
+
+- The restore drill now restores a second time over the database it just restored: without `--replace` it must be
+  refused, and with `--replace` the row counts must match again and no `_restore_` or `_previous_` database may remain.
+
 ## [0.2.0] - 2026-11-28
 
 ### Changed
