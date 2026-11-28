@@ -1,0 +1,14 @@
+{
+  "name": "corvane-order-desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The small Node.js service the stack runs: a page, a health endpoint and a readiness check.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/main.mjs"
+  }
+}

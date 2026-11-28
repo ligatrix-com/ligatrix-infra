@@ -1,0 +1,5 @@
+# Only package.json, src/ and public/ enter the image.
+*
+!package.json
+!src/
+!public/
