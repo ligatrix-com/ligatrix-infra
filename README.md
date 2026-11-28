@@ -194,8 +194,10 @@ It needs only Docker and curl, and removes its containers and volumes when it en
 - **A bad dump never pushes out a good one.** An empty dump, or one with no table data, is refused before retention
   runs, so a database emptied by mistake cannot rotate the good backups out of the window.
 - **Refuse before connecting.** `restore.sh` checks the file's size, its checksum and its table of contents before it
-  opens a connection, and refuses to overwrite a database that holds tables unless told to. The restore is one
-  transaction.
+  opens a connection, and refuses to overwrite a database that holds tables unless told to.
+- **Restore beside, then swap.** The dump is restored, in one transaction, into a new database next to the live one and
+  checked there. Only then are the two names swapped, in one transaction, and the old database dropped. A restore that
+  fails at any step before the swap leaves the live database as it was, never empty.
 - **Pinned twice.** Each pulled image is pinned by a version tag, which says what it is, and by a digest, which keeps
   the bytes the same on every host. A minor upgrade moves both.
 - **Headers checked the way nginx applies them.** An `add_header` in a location replaces, not extends, the headers
@@ -213,12 +215,13 @@ npm test
 npm run lint
 ```
 
-105 tests on `node:test`. Each check is driven by a mutation of the real `compose.yaml`, nginx configuration or
+108 tests on `node:test`. Each check is driven by a mutation of the real `compose.yaml`, nginx configuration or
 `.env.example` and must report it at its line: a root user, a writable root, a kept or added capability, a missing
 healthcheck, the Docker socket, a published database port, a header dropped by inheritance, a short HSTS, a CSP without
 `frame-ancestors`, a log format recording a header, an unpinned image, a private key, a cloud key, a token, a password in
-an address. The backup scripts run under `sh` with stand-ins for `pg_dump` and `pg_restore`: the empty, missing,
-mismatched, unreadable and empty-of-data refusals, retention keeping exactly `BACKUP_KEEP`, an invalid `BACKUP_KEEP` or
+an address. The backup scripts run under `sh` with stand-ins for the PostgreSQL tools: the empty, missing,
+mismatched, unreadable and empty-of-data refusals, a `--replace` whose restore fails or comes back short and never
+touches the live database, the order of the swap, retention keeping exactly `BACKUP_KEEP`, an invalid `BACKUP_KEEP` or
 `BACKUP_AT` refused, and the schedule's arithmetic. The service is tested over HTTP, with its readiness following a
 database that stops. The CLI is tested in-process and as a real process.
 

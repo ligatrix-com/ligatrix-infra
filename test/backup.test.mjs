@@ -3,7 +3,7 @@
 // a PostgreSQL tool would run, or uses a stand-in on PATH that says so.
 
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -84,6 +84,82 @@ test("restore.sh refuses a dump with no table data unless told to allow it", () 
   const run = restore(dir, ["--no-checksum", dump], { PATH: `${bin}:${process.env.PATH}` });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /holds no table data \(pass --allow-empty/);
+});
+
+// Stand-ins for the PostgreSQL tools that write every call to a log, so the
+// order of what restore.sh does to which database can be read back. The psql
+// stand-in answers the questions restore.sh asks: the target exists and holds
+// 5 tables, the two working names are free, and the new database holds
+// FRESH_TABLES tables (5 unless the case says otherwise).
+function standIns({ restoreFails = false } = {}) {
+  const bin = folder();
+  const log = join(bin, "calls.log");
+  const tool = (name, body) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  tool("psql", `prev=''; c=''; db=''
+for a; do case $prev in -c) c=$a ;; -d) db=$a ;; esac; prev=$a; done
+if [ -n "$c" ]; then sql=$c; else sql=$(cat); fi
+printf 'psql -d %s: %s\\n' "$db" "$(printf '%s' "$sql" | tr '\\n' ' ')" >>"${log}"
+case $sql in
+  *"datname = :'db'"*) echo 1 ;;
+  *"datname IN"*) echo 0 ;;
+  *pg_tables*) case $db in *_restore_*) echo "\${FRESH_TABLES:-5}" ;; *) echo 5 ;; esac ;;
+esac
+`);
+  tool("createdb", `echo "createdb $*" >>"${log}"\n`);
+  tool("dropdb", `echo "dropdb $*" >>"${log}"\n`);
+  tool("pg_restore", `case " $* " in *" --list "*)
+  for t in customers products orders order_lines payments; do echo "3300; 0 16400 TABLE DATA public $t corvane"; done
+  exit 0 ;;
+esac
+echo "pg_restore $*" >>"${log}"
+${restoreFails ? 'echo "pg_restore: error: could not read from input file: end of file" >&2; exit 1' : "exit 0"}
+`);
+  return { env: { PATH: `${bin}:${process.env.PATH}` }, calls: () => readFileSync(log, "utf8").trim().split("\n") };
+}
+
+test("restore.sh --replace that fails in pg_restore never drops or renames the target", () => {
+  const dir = folder();
+  const dump = join(dir, "corvane-20261124T023000Z.dump");
+  writeFileSync(dump, "PGDMP");
+  const tools = standIns({ restoreFails: true });
+  const run = restore(dir, ["--replace", "--no-checksum", dump], tools.env);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /refused: pg_restore could not restore corvane-20261124T023000Z\.dump; corvane was not touched/);
+  const calls = tools.calls();
+  assert.match(calls.find((c) => c.startsWith("pg_restore")), /--dbname=corvane_restore_\d+ /);
+  assert.deepEqual(calls.filter((c) => /RENAME|ALLOW_CONNECTIONS|^dropdb (?!.*corvane_restore_)/.test(c)), []);
+  assert.match(calls.at(-1), /^dropdb --force --if-exists --no-password corvane_restore_\d+$/);
+});
+
+test("restore.sh --replace refuses the swap when the new database holds fewer tables than the dump", () => {
+  const dir = folder();
+  const dump = join(dir, "corvane-20261124T023000Z.dump");
+  writeFileSync(dump, "PGDMP");
+  const tools = standIns();
+  const run = restore(dir, ["--replace", "--no-checksum", dump], { ...tools.env, FRESH_TABLES: "2" });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /the new database holds 2 tables but the dump has data for 5; corvane was not touched/);
+  assert.deepEqual(tools.calls().filter((c) => /RENAME|ALLOW_CONNECTIONS/.test(c)), []);
+});
+
+test("restore.sh --replace restores beside the target, swaps the names, then drops the old one", () => {
+  const dir = folder();
+  const dump = join(dir, "corvane-20261124T023000Z.dump");
+  writeFileSync(dump, "PGDMP");
+  const tools = standIns();
+  const run = restore(dir, ["--replace", "--no-checksum", dump], tools.env);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /restore: done: corvane restored from corvane-20261124T023000Z\.dump/);
+  const calls = tools.calls();
+  const at = (re) => calls.findIndex((c) => re.test(c));
+  const order = [/^createdb .*corvane_restore_\d+$/, /^pg_restore .*--dbname=corvane_restore_/, /psql -d corvane_restore_\d+: .*pg_tables/,
+    /ALLOW_CONNECTIONS false/, /BEGIN; ALTER DATABASE :"db" RENAME TO :"previous"; ALTER DATABASE :"fresh" RENAME TO :"db"; COMMIT;/,
+    /^dropdb --force --no-password corvane_previous_\d+$/].map(at);
+  assert.ok(order.every((i, n) => i >= 0 && (n === 0 || i > order[n - 1])), `out of order: ${order} in\n${calls.join("\n")}`);
+  assert.deepEqual(calls.filter((c) => /^dropdb .*corvane$/.test(c)), [], "the target itself is never dropped");
 });
 
 test("restore.sh rejects unknown options and extra arguments with exit 2", () => {

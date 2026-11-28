@@ -32,7 +32,7 @@ table, not against losing the machine.
 ```sh
 ./bin/restore latest                           # the newest dump, into an empty or missing database
 ./bin/restore /backups/corvane-20261125T023000Z.dump
-./bin/restore --replace latest                 # drop the database and restore over it
+./bin/restore --replace latest                 # restore over a database that holds tables
 ```
 
 Before PostgreSQL is touched, `restore.sh` refuses, and restores nothing, when the file:
@@ -43,9 +43,18 @@ Before PostgreSQL is touched, `restore.sh` refuses, and restores nothing, when t
 - is not a `pg_dump` custom-format archive;
 - lists no table data (`--allow-empty` restores it anyway).
 
-It also refuses to restore into a database that already holds tables, unless `--replace` is given. The restore runs with
-`pg_restore --single-transaction --exit-on-error`, so a failure leaves the database as it was before the restore began,
-and it ends by printing the row count of every table.
+It also refuses to restore into a database that already holds tables, unless `--replace` is given.
+
+The dump is never restored over the database itself. `restore.sh` restores it, with
+`pg_restore --single-transaction --exit-on-error`, into a new database beside it (`corvane_restore_<pid>`), and checks
+that the new database holds a table for every table the dump has data for. Only then does it swap the names, in one
+transaction: the database becomes `corvane_previous_<pid>` and the new one takes its name. The old one is dropped once
+the swap has succeeded. Until then the database is untouched: a dump that fails halfway, a restore that brings back fewer
+tables than the dump lists, or a swap that cannot be made leaves it exactly as it was, and the new database is dropped.
+It ends by printing the row count of every table.
+
+The swap stops new connections to the database and closes the open ones, because a database cannot be renamed while
+anyone is connected to it. The disk must have room for a second copy of the database while the restore runs.
 
 Stop the service while you restore over a live database (`docker compose stop app`), so nothing writes during the
 restore, and start it again afterwards.
