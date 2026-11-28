@@ -2,7 +2,7 @@
 #
 # The backup service image: the PostgreSQL server image, for its client tools
 # at exactly the database's version, with the backup scripts baked in.
-#   docker build -t corvane-backup:0.1.0 backup
+#   docker build -t corvane-backup:0.2.0 backup
 
 FROM postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
 # The dump folder is created here, owned by postgres (uid 70), so the named

@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-28
+
+### Changed
+
+- `restore.sh` never restores over the database. It restores into a new database beside it, checks that it holds a table
+  for every table the dump has data for, and only then swaps the two names in one transaction and drops the old
+  database. A restore that fails halfway, comes back short or cannot be swapped leaves the database as it was; before,
+  `--replace` dropped the database first, so a failed restore left it empty. The restore needs room on the disk for a
+  second copy of the database while it runs.
+- The backup image is tagged `corvane-backup:0.2.0`, since its scripts changed.
+
+### Added
+
+- Tests that run `restore.sh` against stand-ins recording every call: a `--replace` whose `pg_restore` fails, one that
+  restores fewer tables than the dump lists, and the order of a good swap (108 tests, from 105).
+- `src/index.d.ts` declares all 27 exports, not 9.
+- A "Part of six" section in the README, linking the other five systems that share the Corvane example.
+
+### Fixed
+
+- The README says the `infra check` output under Usage comes from a copy with two mistakes added on purpose, lists
+  `openssl` as a requirement of `./bin/up`, and uses English quotation marks.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -33,4 +56,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   official nginx image and the image builds.
 - `docs/upgrade-and-rollback.md` and `docs/backup-and-restore.md`.
 
+[0.2.0]: https://github.com/ligatrix-com/ligatrix-infra/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ligatrix-com/ligatrix-infra/releases/tag/v0.1.0

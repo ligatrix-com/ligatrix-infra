@@ -248,7 +248,7 @@ One example company, Corvane Supply Co., runs through six systems that work toge
 
 Releases follow [Semantic Versioning](https://semver.org). While the version is 0.x, a minor release may change the
 command-line output, the programmatic API or the stack's defaults; every change is listed in the
-[changelog](CHANGELOG.md), with the upgrade steps it needs. The latest 0.1.x release is supported; report security
+[changelog](CHANGELOG.md), with the upgrade steps it needs. The latest 0.2.x release is supported; report security
 problems as described in [SECURITY.md](SECURITY.md).
 
 ## Licence

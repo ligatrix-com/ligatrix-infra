@@ -143,7 +143,7 @@ services:
   backup:
     build:
       context: backup
-    image: corvane-backup:0.1.0
+    image: corvane-backup:0.2.0
     restart: unless-stopped
     user: "70:70"
     init: true
