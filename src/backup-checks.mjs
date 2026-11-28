@@ -92,7 +92,7 @@ export function checkBackups(doc, { root, file = "compose.yaml", vars = new Map(
       "restore.sh refuses an empty dump",
       refused.status === 1 && /refused: .*is empty \(0 bytes\); nothing was restored/.test(said)
         ? []
-        : [{ where: `${context}/restore.sh`, message: `an empty dump gave exit ${refused.status}${refused.error ? ` (${refused.error.message})` : ""} and "${said}", not a refusal` }],
+        : [{ where: `${context}/restore.sh`, message: `an empty dump gave exit ${refused.status}${refused.error ? ` (${refused.error.message})` : ""} and "${said}", not the empty-dump refusal` }],
     );
     result.facts.refusal = said.replace(scratch, "<dir>");
 
