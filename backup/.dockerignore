@@ -1,0 +1,3 @@
+# Only the scripts enter the image.
+*
+!*.sh
