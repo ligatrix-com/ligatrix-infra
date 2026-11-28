@@ -87,10 +87,7 @@ sql() {
   psql -X -At -q -v ON_ERROR_STOP=1 -v db="$db" -v fresh="$fresh" -v previous="$previous" -d postgres
 }
 
-exists=$(sql <<'SQL'
-SELECT count(*) FROM pg_database WHERE datname = :'db';
-SQL
-)
+exists=$(echo "SELECT count(*) FROM pg_database WHERE datname = :'db';" | sql)
 existing=0
 if [ "$exists" = 1 ]; then
   existing=$(psql -X -At -v ON_ERROR_STOP=1 -d "$db" -c \
@@ -99,10 +96,7 @@ if [ "$exists" = 1 ]; then
     refuse "database $db already holds $existing tables (pass --replace to restore over it)"
   fi
 fi
-taken=$(sql <<'SQL'
-SELECT count(*) FROM pg_database WHERE datname IN (:'fresh', :'previous');
-SQL
-)
+taken=$(echo "SELECT count(*) FROM pg_database WHERE datname IN (:'fresh', :'previous');" | sql)
 [ "$taken" = 0 ] || refuse "a database named $fresh or $previous already exists"
 
 # From here on, whatever stops the script drops the new database, and lets
