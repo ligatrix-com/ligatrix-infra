@@ -186,7 +186,9 @@ lines, 24 payments, amounts in integer cents) and the row counts the restore dri
 5. drops the database and checks that it is gone;
 6. restores the newest dump with `restore.sh`;
 7. compares the row count of every table with `examples/corvane/expected-counts.txt`, and fails on any difference;
-8. inserts one more customer and checks it gets id 13, so the restored sequences carry on where they stopped.
+8. restores again with `restore.sh` and no flag, and fails unless it is refused, then with `--replace` over the database
+   just restored, compares the row counts again and fails if a `_restore_` or `_previous_` database is left beside it;
+9. inserts one more customer and checks it gets id 13, so the restored sequences carry on where they stopped.
 
 It needs only Docker and curl, and removes its containers and volumes when it ends.
 

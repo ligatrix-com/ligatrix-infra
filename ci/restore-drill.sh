@@ -4,7 +4,7 @@
 # It brings the whole stack up with ./bin/up, checks the security headers
 # through nginx, loads the Corvane demo schema and rows, takes a backup with
 # the backup service's own backup.sh, drops the database, restores it with
-# restore.sh, and compares the row count of every table with the counts in
+# restore.sh, restores again over it with --replace, and compares the row count of every table with the counts in
 # examples/corvane/expected-counts.txt. Any difference fails the drill.
 #
 # Needs Docker with the compose plugin, and curl. CI runs it on every push;
@@ -104,6 +104,19 @@ step "compare row counts per table with the seeded counts"
 counts >"$work/restored.txt"
 diff -u "$EXPECTED" "$work/restored.txt" || fail "the restored row counts differ from $EXPECTED"
 echo "every table has the row count it was seeded with"
+
+step "restore again over the live database: refused without --replace"
+if in_backup sh /opt/backup/restore.sh latest; then
+  fail "restore.sh restored over a database that holds tables, without --replace"
+fi
+
+step "restore with --replace over the database already restored, then compare the row counts again"
+in_backup sh /opt/backup/restore.sh --replace latest
+counts >"$work/replaced.txt"
+diff -u "$EXPECTED" "$work/replaced.txt" || fail "the row counts after --replace differ from $EXPECTED"
+left=$(compose exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d postgres -c "SELECT count(*) FROM pg_database WHERE datname NOT IN ('\''postgres'\'', '\''template0'\'', '\''template1'\'', '\''$POSTGRES_DB'\'')"')
+[ "$left" = 0 ] || fail "--replace left $left extra databases beside the restored one"
+echo "--replace swapped the restored database in and left nothing beside it"
 
 step "the restored sequences continue where they stopped"
 next=$(compose exec -T db sh -c 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "INSERT INTO customers (name, city, credit_limit_cents) VALUES ('\''Demo customer 13, drill'\'', '\''Lyon'\'', 100) RETURNING id"' | head -n 1)

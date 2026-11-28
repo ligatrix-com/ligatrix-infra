@@ -123,5 +123,6 @@ docker compose stop app               # nothing writes while the restore runs
 docker compose start app
 ```
 
-`--replace` drops the database, closing its connections, and creates it again before restoring. The restore runs in a
-single transaction, so it applies completely or not at all.
+`--replace` does not drop the database first. It restores the dump, in a single transaction, into a new database beside the
+live one, checks it, then closes the open connections and swaps the names; the old database is dropped once the swap has
+succeeded. A restore that fails leaves the live database as it was.
