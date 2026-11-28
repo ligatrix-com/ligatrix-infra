@@ -1,0 +1,4 @@
+# Each image is built from its own folder (app/ or backup/), so nothing else in
+# the repository can enter it. This file guards the root in case a build is
+# ever pointed at it.
+*

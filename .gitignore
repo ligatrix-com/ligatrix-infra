@@ -1,0 +1,10 @@
+# Secrets and machine-local files: never committed.
+.env
+nginx/certs/
+# Backups copied out of the stack.
+backups/
+var/
+node_modules/
+coverage/
+*.log
+.DS_Store

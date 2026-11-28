@@ -1,0 +1,30 @@
+{
+  "name": "@ligatrix/infra",
+  "version": "0.1.0",
+  "description": "Hardened container, PostgreSQL and nginx, with nightly backups proven by a real restore.",
+  "keywords": ["docker-compose", "postgresql", "nginx", "backup", "restore", "security-headers", "hardening"],
+  "type": "module",
+  "license": "MIT",
+  "author": "Ligatrix LLC <info@ligatrix.com>",
+  "homepage": "https://github.com/ligatrix-com/ligatrix-infra#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ligatrix-com/ligatrix-infra.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ligatrix-com/ligatrix-infra/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "infra": "bin/infra.mjs"
+  },
+  "files": ["bin", "src", "app", "backup", "nginx", "compose.yaml", ".env.example", "docs", "examples", "README.md", "LICENSE", "CHANGELOG.md"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "example": "node scripts/example.mjs",
+    "check": "node bin/infra.mjs check"
+  }
+}
