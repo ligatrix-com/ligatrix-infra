@@ -39,7 +39,8 @@ export const REQUIRED_HEADERS = [
 const LOGGED_SECRETS = /\$(http_[a-z0-9_]+|cookie_[a-z0-9_]+|arg_[a-z0-9_]+|args|query_string|request_uri|request_body|request|sent_http_set_cookie)\b/gi;
 
 const where = (directive) => `${directive.file}:${directive.line}`;
-const describe = (context) => (context.kind === "server" ? context.server : `${context.server} location ${context.path}`);
+const port = (context) => /^server (\S+)/.exec(context.server)?.[1] ?? "?";
+const describe = (context) => (context.kind === "server" ? `server ${port(context)}` : `location ${context.path} (${port(context)})`);
 
 /** Required headers on every location, and on every server with no locations. */
 export function checkHeaders(directives) {
@@ -57,13 +58,16 @@ export function checkHeaders(directives) {
   }
   for (const context of targets) {
     const problems = [];
+    const at = `${context.file}:${context.line}`;
+    const missing = REQUIRED_HEADERS.filter((required) => !context.headers.has(required.name.toLowerCase())).map((required) => required.name);
+    if (missing.length) {
+      const what = missing.length === REQUIRED_HEADERS.length ? `all ${missing.length} headers` : missing.join(", ");
+      const ownHeaders = own(context.block, "add_header").length > 0;
+      problems.push({ where: at, message: ownHeaders ? `${describe(context)}: its own add_header drops ${what}` : `${describe(context)} does not send ${what}` });
+    }
     for (const required of REQUIRED_HEADERS) {
       const header = context.headers.get(required.name.toLowerCase());
-      const at = `${context.file}:${context.line}`;
-      if (!header) {
-        problems.push({ where: at, message: `${describe(context)} does not send ${required.name}` });
-        continue;
-      }
+      if (!header) continue;
       if (!header.always) {
         problems.push({ where: `${header.file}:${header.line}`, message: `${required.name} lacks "always", so error responses go without it (${describe(context)})` });
       }

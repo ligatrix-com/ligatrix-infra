@@ -1,0 +1,5 @@
+public.customers 12
+public.order_lines 144
+public.orders 48
+public.payments 24
+public.products 16

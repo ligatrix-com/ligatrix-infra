@@ -34,7 +34,7 @@ export function formatCheck(result) {
     const failed = entry.items.filter((row) => !row.ok);
     lines.push(`${mark(failed.length === 0)}  ${entry.title.padEnd(17)} ${summary(entry)}`);
     for (const row of failed) {
-      for (const problem of row.problems) lines.push(`        ${problem.where}  ${problem.message}`);
+      for (const problem of row.problems) lines.push(`      ${problem.where}  ${problem.message}`);
     }
   }
   const { checks, problems } = result.totals;
