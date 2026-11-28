@@ -4,7 +4,7 @@
 # It brings the whole stack up with ./bin/up, checks the security headers
 # through nginx, loads the Corvane demo schema and rows, takes a backup with
 # the backup service's own backup.sh, drops the database, restores it with
-# restore.sh, restores again over it with --replace, and compares the row count of every table with the counts in
+# restore.sh, puts a marker row into the live database, restores again over it with --replace, requires the marker gone, and compares the row count of every table with the counts in
 # examples/corvane/expected-counts.txt. Any difference fails the drill.
 #
 # Needs Docker with the compose plugin, and curl. CI runs it on every push;
@@ -110,8 +110,22 @@ if in_backup sh /opt/backup/restore.sh latest; then
   fail "restore.sh restored over a database that holds tables, without --replace"
 fi
 
-step "restore with --replace over the database already restored, then compare the row counts again"
+step "put a marker row into the live database that the dump does not hold"
+marker='drill marker, not in the dump'
+compose exec -T db sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "INSERT INTO customers (name, city, credit_limit_cents) VALUES ('\''drill marker, not in the dump'\'', '\''Lyon'\'', 1)"'
+marked=$(compose exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM customers WHERE name = '\''drill marker, not in the dump'\''"')
+[ "$marked" = 1 ] || fail "the marker row was not written: $marked rows named '$marker'"
+counts >"$work/marked.txt"
+if diff -q "$EXPECTED" "$work/marked.txt" >/dev/null; then
+  fail "the row counts did not change when the marker row was added"
+fi
+echo "the live database holds the marker row, so its counts no longer match $EXPECTED"
+
+step "restore with --replace over the live database, then require the marker gone and the row counts back"
 in_backup sh /opt/backup/restore.sh --replace latest
+marked=$(compose exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM customers WHERE name = '\''drill marker, not in the dump'\''"')
+[ "$marked" = 0 ] || fail "the marker row survived --replace ($marked rows named '$marker'): nothing was restored over the live database"
+echo "the marker row is gone"
 counts >"$work/replaced.txt"
 diff -u "$EXPECTED" "$work/replaced.txt" || fail "the row counts after --replace differ from $EXPECTED"
 left=$(compose exec -T db sh -c 'psql -X -At -U "$POSTGRES_USER" -d postgres -c "SELECT count(*) FROM pg_database WHERE datname NOT IN ('\''postgres'\'', '\''template0'\'', '\''template1'\'', '\''$POSTGRES_DB'\'')"')
