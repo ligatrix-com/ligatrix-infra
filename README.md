@@ -117,7 +117,7 @@ says it would do (shown under [The example](#the-example)).
 import { checkStack, backupPlan, formatCheck } from "@ligatrix/infra";
 
 const result = checkStack(".");
-if (!result.ok) console.log(formatCheck(result).join("\n"));
+if (!result.ok) process.stdout.write(`${formatCheck(result).join("\n")}\n`);
 const plan = backupPlan(".", { now: new Date() });
 ```
 
