@@ -258,4 +258,4 @@ problems as described in [SECURITY.md](SECURITY.md).
 [MIT](LICENSE), Copyright (c) 2026 Ligatrix LLC.
 
 ---
-Built and maintained by the [Ligatrix](https://ligatrix.com) team. We build systems like this for companies: [book a call](https://ligatrix.com/contact/sales).
+Built and maintained by the [Ligatrix](https://ligatrix.com) team. We build systems like this for companies: [book a call](https://ligatrix.com/contact).
